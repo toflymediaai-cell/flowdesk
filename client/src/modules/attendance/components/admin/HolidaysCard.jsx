@@ -1,7 +1,9 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
+import { Link } from 'react-router-dom';
 import api from '../../services/api';
 import toast from 'react-hot-toast';
 import Spinner from '../../components/common/Spinner';
+import { todayStr, fmtRange, groupHolidays, holidayState } from '../../lib/holidayUtils';
 
 const panelStyle = {
   background: 'var(--fd-card-bg)',
@@ -9,34 +11,19 @@ const panelStyle = {
   border: '1px solid var(--fd-border)',
 };
 
-const todayStr = () => {
-  const ist = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Kolkata' }));
-  return ist.toISOString().split('T')[0];
-};
+const MAX_ROWS = 5;
+const HOLIDAYS_PATH = '/admin/attendance/manage/holidays';
 
-// Last day of "next month" from today — used as the max selectable date so
-// admins are picking from the current or upcoming month, as intended.
-const maxSelectableDate = () => {
-  const ist = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Kolkata' }));
-  const lastOfNextMonth = new Date(ist.getFullYear(), ist.getMonth() + 2, 0);
-  return lastOfNextMonth.toISOString().split('T')[0];
-};
-
-const fmtDate = (dateStr) =>
-  new Date(dateStr + 'T00:00:00').toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
-
-export default function HolidaysCard({ onChange }) {
+// Dashboard summary of upcoming holidays. Adding, editing (extend/shorten) and
+// removing — including multi-day holidays — live in the Holidays section.
+export default function HolidaysCard() {
   const [holidays, setHolidays] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [showForm, setShowForm] = useState(false);
-  const [submitting, setSubmitting] = useState(false);
-  const [form, setForm] = useState({ date: '', name: '', label: '' });
 
   const fetchHolidays = useCallback(async () => {
     try {
       const { data } = await api.get('/holidays');
-      const upcoming = (data.holidays || []).filter((h) => h.date >= todayStr());
-      setHolidays(upcoming.sort((a, b) => a.date.localeCompare(b.date)));
+      setHolidays(data.holidays || []);
     } catch {
       toast.error('Failed to load holidays');
     } finally {
@@ -46,40 +33,14 @@ export default function HolidaysCard({ onChange }) {
 
   useEffect(() => { fetchHolidays(); }, [fetchHolidays]);
 
-  const todayHoliday = holidays.find((h) => h.date === todayStr());
-
-  const handleAdd = async (e) => {
-    e.preventDefault();
-    if (!form.date || !form.name.trim()) {
-      toast.error('Please pick a date and enter a name');
-      return;
-    }
-    setSubmitting(true);
-    try {
-      const { data } = await api.post('/holidays', form);
-      toast.success(data.message || 'Holiday added');
-      setForm({ date: '', name: '', label: '' });
-      setShowForm(false);
-      fetchHolidays();
-      onChange?.();
-    } catch (err) {
-      toast.error(err.response?.data?.message || 'Failed to add holiday');
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
-  const handleDelete = async (holiday) => {
-    if (!window.confirm(`Remove "${holiday.name}" (${fmtDate(holiday.date)})? Employees auto-marked present for this day will revert to no record.`)) return;
-    try {
-      await api.delete(`/holidays/${holiday._id}`);
-      toast.success('Holiday removed');
-      fetchHolidays();
-      onChange?.();
-    } catch (err) {
-      toast.error(err.response?.data?.message || 'Failed to remove holiday');
-    }
-  };
+  const today = todayStr();
+  const upcoming = useMemo(
+    () => groupHolidays(holidays).filter((g) => holidayState(g, today) !== 'past'),
+    [holidays, today]
+  );
+  const todayHoliday = upcoming.find((g) => g.dates.includes(today));
+  const shown = upcoming.slice(0, MAX_ROWS);
+  const extra = upcoming.length - shown.length;
 
   return (
     <div className="rounded-2xl overflow-hidden relative animate-fade-in" style={panelStyle}>
@@ -94,92 +55,56 @@ export default function HolidaysCard({ onChange }) {
             </span>
           )}
         </div>
-        <button
-          onClick={() => setShowForm((s) => !s)}
-          className="text-xs font-medium px-3 py-1.5 rounded-lg transition-colors"
-          style={{ background: 'rgba(var(--fd-accent-rgb),0.1)', border: '1px solid rgba(var(--fd-accent-rgb),0.25)', color: 'var(--fd-accent)' }}
-        >
-          {showForm ? '✕ Cancel' : '+ Add Holiday'}
-        </button>
+        <div className="flex items-center gap-2">
+          <Link
+            to={`${HOLIDAYS_PATH}?new=1`}
+            className="text-xs font-medium px-3 py-1.5 rounded-lg transition-colors"
+            style={{ background: 'rgba(var(--fd-accent-rgb),0.1)', border: '1px solid rgba(var(--fd-accent-rgb),0.25)', color: 'var(--fd-accent)' }}
+          >
+            + Add Holiday
+          </Link>
+          <Link to={HOLIDAYS_PATH} className="text-xs font-medium px-2 py-1.5" style={{ color: 'var(--fd-ink-3)' }}>
+            Manage →
+          </Link>
+        </div>
       </div>
-
-      {showForm && (
-        <form onSubmit={handleAdd} className="px-5 py-4 space-y-3 animate-fade-in" style={{ borderBottom: '1px solid var(--fd-border)' }}>
-          <div className="grid sm:grid-cols-2 gap-3">
-            <div>
-              <label className="label mb-1 block">Date</label>
-              <input
-                type="date"
-                className="input w-full"
-                max={maxSelectableDate()}
-                value={form.date}
-                onChange={(e) => setForm({ ...form, date: e.target.value })}
-                required
-              />
-            </div>
-            <div>
-              <label className="label mb-1 block">Holiday Name</label>
-              <input
-                type="text"
-                className="input w-full"
-                placeholder="e.g. Diwali"
-                maxLength={100}
-                value={form.name}
-                onChange={(e) => setForm({ ...form, name: e.target.value })}
-                required
-              />
-            </div>
-          </div>
-          <div>
-            <label className="label mb-1 block">Label <span className="text-gray-600">(optional)</span></label>
-            <input
-              type="text"
-              className="input w-full"
-              placeholder="e.g. Festival, National Holiday"
-              maxLength={50}
-              value={form.label}
-              onChange={(e) => setForm({ ...form, label: e.target.value })}
-            />
-          </div>
-          <p className="text-[11px] text-gray-600">Everyone will automatically be marked present for this date — it won't count as absent.</p>
-          <button type="submit" disabled={submitting} className="btn-primary w-full sm:w-auto px-5 py-2 text-sm">
-            {submitting ? 'Adding…' : 'Add Holiday'}
-          </button>
-        </form>
-      )}
 
       {loading ? (
         <div className="flex justify-center py-8"><Spinner size="md" className="text-attbrand-500" /></div>
-      ) : holidays.length === 0 ? (
+      ) : shown.length === 0 ? (
         <p className="text-center text-gray-600 py-8 text-sm">No upcoming holidays declared</p>
       ) : (
         <div>
-          {holidays.map((h, i) => (
+          {shown.map((g, i) => (
             <div
-              key={h._id}
+              key={g.key}
               className="flex items-center justify-between px-5 py-3 hover:bg-white/[0.02] transition-colors"
-              style={i < holidays.length - 1 ? { borderBottom: '1px solid var(--fd-border)' } : {}}
+              style={i < shown.length - 1 || extra > 0 ? { borderBottom: '1px solid var(--fd-border)' } : {}}
             >
               <div className="flex items-center gap-3">
                 <div
-                  className="w-9 h-9 rounded-xl flex items-center justify-center text-xs font-bold flex-shrink-0"
+                  className="min-w-[2.25rem] h-9 px-1.5 rounded-xl flex items-center justify-center text-xs font-bold flex-shrink-0"
                   style={{ background: 'rgba(99,102,241,0.1)', border: '1px solid rgba(99,102,241,0.25)', color: '#a5b4fc' }}
                 >
-                  {new Date(h.date + 'T00:00:00').getDate()}
+                  {g.isRange
+                    ? `${new Date(g.startDate + 'T00:00:00').getDate()}–${new Date(g.endDate + 'T00:00:00').getDate()}`
+                    : new Date(g.startDate + 'T00:00:00').getDate()}
                 </div>
                 <div>
-                  <p className="text-sm font-medium text-gray-200">{h.name}</p>
-                  <p className="text-[11px] text-gray-600">{fmtDate(h.date)}{h.label ? ` · ${h.label}` : ''}</p>
+                  <p className="text-sm font-medium text-gray-200">
+                    {g.name}
+                    {g.isRange && <span className="ml-2 text-[10px] font-normal text-gray-500">{g.count} days</span>}
+                  </p>
+                  <p className="text-[11px] text-gray-600">{fmtRange(g.startDate, g.endDate)}{g.label ? ` · ${g.label}` : ''}</p>
                 </div>
               </div>
-              <button
-                onClick={() => handleDelete(h)}
-                className="text-gray-600 hover:text-red-400 transition-colors text-xs px-2 py-1"
-              >
-                Remove
-              </button>
             </div>
           ))}
+          {extra > 0 && (
+            <Link to={HOLIDAYS_PATH} className="block text-center text-xs py-2.5" style={{ color: 'var(--fd-ink-3)' }}>
+              +{extra} more
+            </Link>
+          )}
         </div>
       )}
     </div>

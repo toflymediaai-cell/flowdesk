@@ -14,6 +14,7 @@ import AdminReports from './pages/admin/Reports';
 import WFHRequests from './pages/admin/WFHRequests';
 import AdminLeaveRequests from './pages/admin/LeaveRequests';
 import AdminRegularizationRequests from './pages/admin/RegularizationRequests';
+import AdminHolidays from './pages/admin/Holidays';
 
 const emp = (el) => <RequireProfile>{el}</RequireProfile>;
 const adm = (el) => <RequireAttendanceAdmin>{el}</RequireAttendanceAdmin>;
@@ -40,6 +41,7 @@ export default function AttendanceRoutes() {
     <Route path="manage/wfh-requests" element={adm(<WFHRequests />)} />
     <Route path="manage/leave-requests" element={adm(<AdminLeaveRequests />)} />
     <Route path="manage/regularization-requests" element={adm(<AdminRegularizationRequests />)} />
+    <Route path="manage/holidays" element={adm(<AdminHolidays />)} />
     <Route path="*" element={<Navigate to="/admin/attendance" replace />} />
   </Route>
   </Routes>

@@ -5,7 +5,7 @@ import { AttendanceAuthProvider, useAuth } from './context/AuthContext';
 import useModulesStore from '../../context/modulesStore';
 import useAuthStore from '../../context/authStore';
 import LoadingScreen from '../../components/shared/LoadingScreen';
-import { HelpCircle, UserCheck, CalendarCheck, History, CalendarOff, FileEdit, UserRound, LayoutDashboard, Users, Table2, BarChart3, Laptop, Inbox, ClipboardList, User } from 'lucide-react';
+import { HelpCircle, UserCheck, CalendarCheck, History, CalendarOff, FileEdit, UserRound, LayoutDashboard, Users, Table2, BarChart3, Laptop, Inbox, ClipboardList, User, CalendarDays } from 'lucide-react';
 import ModuleNav from '../../components/shared/ModuleNav';
 import ModuleTour from '../../components/shared/ModuleTour';
 import { attendanceIntroKey, readFlag } from '../../components/shared/AttendanceIntroTour';
@@ -26,6 +26,7 @@ const ADMIN_TABS = [
   { to: '/admin/attendance/manage/wfh-requests', label: 'WFH', icon: Laptop },
   { to: '/admin/attendance/manage/leave-requests', label: 'Leave Requests', icon: Inbox },
   { to: '/admin/attendance/manage/regularization-requests', label: 'Regularization Requests', icon: ClipboardList },
+  { to: '/admin/attendance/manage/holidays', label: 'Holidays', icon: CalendarDays },
 ];
 
 

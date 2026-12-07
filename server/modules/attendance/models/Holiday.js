@@ -19,6 +19,14 @@ const holidaySchema = new mongoose.Schema(
       trim: true,
       default: '',
     },
+    // Shared by every date of a multi-day holiday (e.g. 6th–11th). One Holiday
+    // document is still stored per date so every existing consumer (reports,
+    // salary, CL, dashboard) keeps working untouched. null for single-day ones.
+    groupId: {
+      type: String,
+      default: null,
+      index: true,
+    },
     createdBy: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'User',
