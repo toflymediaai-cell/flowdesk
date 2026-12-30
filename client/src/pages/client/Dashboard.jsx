@@ -675,7 +675,7 @@ export default function ClientDashboard() {
   const C = getTokens();
 
   const client = overview?.client;
-  const manager = client?.accountManager;
+  const manager = client?.accountManager?.isActive !== false ? client?.accountManager : null;
   const totals = socialAnalytics?.totals || {};
   const byPlatform = socialAnalytics?.byPlatform || [];
 

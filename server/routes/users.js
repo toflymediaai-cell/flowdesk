@@ -115,7 +115,7 @@ router.get('/', protect, asyncHandler(async (req, res) => {
     return res.status(403).json({ success: false, message: 'Not authorized' });
   }
 
-  const { role, isActive, search, page = 1, limit = 20 } = req.query;
+  const { role, isActive, includeInactive, search, page = 1, limit = 20 } = req.query;
   const query = {};
 
   if (role === 'team') {
@@ -129,7 +129,10 @@ router.get('/', protect, asyncHandler(async (req, res) => {
     query.role = { $in: [...TEAM_ONLY_ROLES, 'manager', 'admin'] };
   }
 
+  // Deactivated accounts are left out of every list by default, so they never
+  // show up in filters or pickers. The Team page asks for them explicitly.
   if (isActive !== undefined) query.isActive = isActive === 'true';
+  else if (!(includeInactive === 'true' && isManagerOrAdmin)) query.isActive = { $ne: false };
   if (search && isManagerOrAdmin) {
     query.$or = [
       { name: { $regex: search, $options: 'i' } },

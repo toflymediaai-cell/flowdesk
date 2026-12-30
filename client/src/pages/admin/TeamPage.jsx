@@ -120,7 +120,7 @@ export default function TeamPage() {
 
   const load = () => {
     setLoading(true);
-    api.get('/users?limit=200').then(r => {
+    api.get('/users?limit=200&includeInactive=true').then(r => {
       const rawUsers = r.data.users || [];
       const rawTeam = rawUsers.filter(u => u.role !== 'client');
       // Apply saved order from localStorage

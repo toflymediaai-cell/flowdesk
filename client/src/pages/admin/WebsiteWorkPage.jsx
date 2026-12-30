@@ -573,6 +573,9 @@ function CredentialAccessEditor({ rows, setRows, members, excludeUserId }) {
     !rows.some(r => String(r.user) === String(m._id))
   );
 
+  // Deactivated people are not listed; their stored access is left untouched.
+  const visibleRows = rows.filter(r => r.active !== false);
+
   const addRow = () => {
     const m = members.find(x => x._id === addingId);
     if (!m) return;
@@ -592,11 +595,11 @@ function CredentialAccessEditor({ rows, setRows, members, excludeUserId }) {
         Only you can see this credential unless you share it below. Pick who else can access it and exactly what they can do.
       </p>
 
-      {rows.length === 0 ? (
+      {visibleRows.length === 0 ? (
         <p className="text-[12px] italic" style={{ color: 'var(--fd-ink-5)' }}>Not shared with anyone yet — only you can see this.</p>
       ) : (
         <div className="space-y-2">
-          {rows.map(r => (
+          {visibleRows.map(r => (
             <div key={r.user} className="rounded-xl p-2.5" style={{ background: 'var(--fd-surface-sunken)', border: '1px solid var(--fd-border)' }}>
               <div className="flex items-center justify-between mb-2">
                 <span className="text-[12.5px] font-semibold" style={{ color: 'var(--fd-ink-1)' }}>{r.name}</span>
@@ -636,7 +639,7 @@ function CredentialRow({ credential, members, onEdit, onDelete, onAccessChanged 
   const [accessOpen, setAccessOpen] = useState(false);
   const meta = CREDENTIAL_PLATFORMS[credential.platform] || CREDENTIAL_PLATFORMS.other;
   const perms = credential.myPerms || {};
-  const sharedCount = (credential.permissions || []).length;
+  const sharedCount = (credential.permissions || []).filter(p => p.user?.isActive !== false).length;
 
   const copy = (text, field) => {
     if (!text || !navigator.clipboard) return;
@@ -747,6 +750,7 @@ function CredentialAccessEditorWrapper({ credential, members, onClose, onSaved }
     (credential.permissions || []).map(p => ({
       user: p.user?._id || p.user,
       name: p.user?.name || 'Unknown',
+      active: p.user?.isActive !== false,
       canView: !!p.canView, canEdit: !!p.canEdit, canDelete: !!p.canDelete,
     }))
   );

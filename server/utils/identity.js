@@ -62,4 +62,32 @@ async function _resolve(flowdeskUser) {
   return { status: 'linked', source: 'email', attUser: matches[0] };
 }
 
-module.exports = { resolveAttendanceUser, clearIdentityCache, emailFallbackEnabled };
+/**
+ * Attendance-database user ids that belong to accounts deactivated on the
+ * Flowdesk Team page (explicit link first, then e-mail, as above).
+ */
+async function getDeactivatedAttendanceIds() {
+  try {
+    const User = require('../models/User');
+    const inactive = await User.find({ isActive: false, role: { $ne: 'client' } }).select('email').lean();
+    if (!inactive.length) return [];
+
+    const links = await IdentityLink.find({ kind: 'attendance_user' }).lean();
+    const inactiveIds = new Set(inactive.map((u) => String(u._id)));
+    const ids = links.filter((l) => inactiveIds.has(String(l.flowdeskId))).map((l) => l.externalId);
+
+    if (emailFallbackEnabled()) {
+      const linkedFlowdesk = new Set(links.map((l) => String(l.flowdeskId)));
+      const claimed = new Set(links.map((l) => String(l.externalId)));
+      const emails = inactive.filter((u) => !linkedFlowdesk.has(String(u._id))).map((u) => String(u.email).toLowerCase());
+      const matches = await AttUser.find({ email: { $in: emails } }).select('_id').lean();
+      ids.push(...matches.filter((m) => !claimed.has(String(m._id))).map((m) => m._id));
+    }
+    return ids;
+  } catch (err) {
+    console.error('Could not resolve deactivated accounts:', err.message);
+    return [];
+  }
+}
+
+module.exports = { getDeactivatedAttendanceIds, resolveAttendanceUser, clearIdentityCache, emailFallbackEnabled };

@@ -1,4 +1,5 @@
 const User = require('../models/User');
+const { getDeactivatedAttendanceIds } = require('../../../utils/identity');
 const Attendance = require('../models/Attendance');
 const LeaveRequest = require('../models/LeaveRequest');
 const WFHRequest = require('../models/WFHRequest');
@@ -20,8 +21,11 @@ const getLastDay = (month, year) => new Date(year, month, 0).getDate();
 const getDashboard = asyncHandler(async (req, res) => {
   const today = getTodayDate();
 
-  const totalEmployees = await User.countDocuments({ role: 'employee', isActive: true });
-  const todayRecords = await Attendance.find({ date: today }).populate('userId', 'name email department');
+  const hidden = await getDeactivatedAttendanceIds();
+  const hiddenSet = new Set(hidden.map(String));
+  const totalEmployees = await User.countDocuments({ role: 'employee', isActive: true, _id: { $nin: hidden } });
+  const todayRecords = (await Attendance.find({ date: today }).populate('userId', 'name email department'))
+    .filter((r) => !hiddenSet.has(String(r.userId?._id)));
 
   const present   = todayRecords.filter((r) => r.status === 'present').length;
   const late      = todayRecords.filter((r) => r.status === 'late').length;
@@ -73,6 +77,8 @@ const getEmployees = asyncHandler(async (req, res) => {
     ];
   }
   if (isActive !== undefined) query.isActive = isActive === 'true';
+  // "Active employees only" requests also skip accounts deactivated on the Team page.
+  if (isActive === 'true') query._id = { $nin: await getDeactivatedAttendanceIds() };
 
   const employees = await User.find(query)
     .sort({ createdAt: -1 })
@@ -230,7 +236,7 @@ const getMonthlyReport = asyncHandler(async (req, res) => {
     .populate('userId', 'name email department');
 
   // Seed employeeMap with ALL active employees so fully-absent ones still appear
-  const allEmployees = await User.find({ role: 'employee', isActive: true }).lean();
+  const allEmployees = await User.find({ role: 'employee', isActive: true, _id: { $nin: await getDeactivatedAttendanceIds() } }).lean();
   const employeeMap = {};
   for (const emp of allEmployees) {
     employeeMap[emp._id.toString()] = {
@@ -457,7 +463,7 @@ const exportCSV = asyncHandler(async (req, res) => {
     if (new Date(targetYear, targetMonth - 1, d).getDay() !== 0 && !exportHolidaySet.has(dStr)) workingDays++;
   }
 
-  const allEmployees = await User.find({ role: 'employee', isActive: true }).lean();
+  const allEmployees = await User.find({ role: 'employee', isActive: true, _id: { $nin: await getDeactivatedAttendanceIds() } }).lean();
 
   const empMap = {};
   for (const emp of allEmployees) {

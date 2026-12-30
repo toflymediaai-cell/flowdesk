@@ -85,7 +85,7 @@ function ParticipantsPanel({ conversation, currentUser, onUpdated, onClose }) {
   const [saving, setSaving] = useState(false);
   const [addId, setAddId] = useState('');
   const isManager = ['admin', 'manager'].includes(currentUser?.role);
-  const participants = conversation?.participants || [];
+  const participants = (conversation?.participants || []).filter(p => p.isActive !== false);
   const clientIds = new Set(participants.filter(p => p.role === 'client').map(p => String(p._id)));
   const participantIds = new Set(participants.map(p => String(p._id)));
 
@@ -274,7 +274,7 @@ function ChatWindow({ conversation: initial, currentUser, socket, onConversation
               {conversation.client?.company}
             </div>
             <div className="text-[11px] hidden sm:block text-[var(--fd-ink-4)]">
-              {conversation.participants?.length} participant{conversation.participants?.length !== 1 ? 's' : ''}
+              {conversation.participants?.filter(p => p.isActive !== false).length} participant{conversation.participants?.filter(p => p.isActive !== false).length !== 1 ? 's' : ''}
             </div>
           </div>
           <button

@@ -2400,7 +2400,12 @@ export default function ClientDetailPage() {
   const availableToAdd = allTeamMembers.filter(m => !assignedMemberIds.has(String(m._id)));
   const eligibleManagers = allTeamMembers.filter(m => ['admin', 'manager'].includes(m.role));
 
-  const teamCount = (client.teamMembers?.length || 0) + (client.accountManager ? 1 : 0);
+  // Display only: deactivated accounts are hidden. Saving still uses the full
+  // stored lists, so reactivating someone brings their assignments back.
+  const activeTeam = (client.teamMembers || []).filter(m => m.isActive !== false);
+  const activeManager = client.accountManager?.isActive !== false ? client.accountManager : null;
+
+  const teamCount = activeTeam.length + (activeManager ? 1 : 0);
 
   const tabs = [
     { id: 'overview',  label: 'Overview' },
@@ -2700,13 +2705,13 @@ export default function ClientDetailPage() {
               <Card>
                 <CardHeader><h3 className="font-semibold text-[var(--fd-ink-1)] text-sm">Account Manager</h3></CardHeader>
                 <CardContent>
-                  {client.accountManager ? (
+                  {activeManager ? (
                     <div className="flex items-center gap-3">
-                      <Avatar name={client.accountManager.name} size="md" />
+                      <Avatar name={activeManager.name} size="md" />
                       <div>
-                        <div className="font-medium text-[var(--fd-ink-1)] text-sm">{client.accountManager.name}</div>
-                        <div className="text-xs text-[var(--fd-ink-3)]">{client.accountManager.jobTitle}</div>
-                        <div className="text-xs text-[var(--fd-ink-4)]">{client.accountManager.email}</div>
+                        <div className="font-medium text-[var(--fd-ink-1)] text-sm">{activeManager.name}</div>
+                        <div className="text-xs text-[var(--fd-ink-3)]">{activeManager.jobTitle}</div>
+                        <div className="text-xs text-[var(--fd-ink-4)]">{activeManager.email}</div>
                       </div>
                     </div>
                   ) : <p className="text-[var(--fd-ink-4)] text-sm">Not assigned</p>}
@@ -2721,11 +2726,11 @@ export default function ClientDetailPage() {
                   </div>
                 </CardHeader>
                 <CardContent>
-                  {!client.teamMembers?.length ? (
+                  {!activeTeam.length ? (
                     <p className="text-[var(--fd-ink-4)] text-sm">No team members assigned</p>
                   ) : (
                     <div className="space-y-2">
-                      {client.teamMembers.map(m => (
+                      {activeTeam.map(m => (
                         <div key={m._id} className="flex items-center gap-2">
                           <Avatar name={m.name} size="sm" />
                           <div className="min-w-0">
@@ -3584,20 +3589,20 @@ export default function ClientDetailPage() {
             </CardHeader>
             <CardContent>
               <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4">
-                {client.accountManager ? (
+                {activeManager ? (
                   <div className="flex items-center gap-3 flex-1 min-w-0">
-                    <Avatar name={client.accountManager.name} size="md" />
+                    <Avatar name={activeManager.name} size="md" />
                     <div className="min-w-0">
-                      <div className="font-medium text-[var(--fd-ink-1)] text-sm">{client.accountManager.name}</div>
-                      <div className="text-xs text-[var(--fd-ink-3)]">{client.accountManager.jobTitle || ROLE_LABELS[client.accountManager.role]}</div>
-                      <div className="text-xs text-[var(--fd-ink-4)]">{client.accountManager.email}</div>
+                      <div className="font-medium text-[var(--fd-ink-1)] text-sm">{activeManager.name}</div>
+                      <div className="text-xs text-[var(--fd-ink-3)]">{activeManager.jobTitle || ROLE_LABELS[activeManager.role]}</div>
+                      <div className="text-xs text-[var(--fd-ink-4)]">{activeManager.email}</div>
                     </div>
                   </div>
                 ) : (
                   <p className="text-[var(--fd-ink-4)] text-sm flex-1">No account manager assigned</p>
                 )}
                 <div className="w-full sm:w-auto sm:min-w-[220px]">
-                  <Select value={client.accountManager?._id || ''} onChange={e => handleSetAccountManager(e.target.value)} disabled={savingTeam}>
+                  <Select value={activeManager?._id || ''} onChange={e => handleSetAccountManager(e.target.value)} disabled={savingTeam}>
                     <option value="">— Change Account Manager —</option>
                     {eligibleManagers.map(m => (
                       <option key={m._id} value={m._id}>{m.name} ({ROLE_LABELS[m.role] || m.role})</option>
@@ -3620,14 +3625,14 @@ export default function ClientDetailPage() {
               </div>
             </CardHeader>
             <CardContent>
-              {!client.teamMembers?.length ? (
+              {!activeTeam.length ? (
                 <div className="text-center py-8">
                   <Users size={32} className="mx-auto text-[var(--fd-border)] mb-2" />
                   <p className="text-[var(--fd-ink-4)] text-sm">No team members assigned yet</p>
                 </div>
               ) : (
                 <div className="divide-y divide-[var(--fd-border)]">
-                  {client.teamMembers.map(m => {
+                  {activeTeam.map(m => {
                     const key = String(m._id);
                     // This-client task breakdown
                     const mTasks = tasks.filter(t => String(t.assignedTo?._id) === key);
@@ -4000,15 +4005,15 @@ export default function ClientDetailPage() {
               <option value="">Unassigned</option>
               {client.teamMembers?.length > 0 && (
                 <optgroup label="This Client's Team">
-                  {client.accountManager && (() => {
-                    const am = client.accountManager;
+                  {activeManager && (() => {
+                    const am = activeManager;
                     const key = String(am._id);
                     const globalActive = memberTaskCounts[key]?.total || 0;
                     const clientActive = tasks.filter(t => String(t.assignedTo?._id) === key && ['pending','today','in_progress'].includes(t.status)).length;
                     const suffix = globalActive > 0 ? ` (${clientActive} here · ${globalActive} total)` : '';
                     return <option value={am._id}>{am.name} (AM){suffix}</option>;
                   })()}
-                  {client.teamMembers.map(m => {
+                  {activeTeam.map(m => {
                     const key = String(m._id);
                     const globalActive = memberTaskCounts[key]?.total || 0;
                     const clientActive = tasks.filter(t => String(t.assignedTo?._id) === key && ['pending','today','in_progress'].includes(t.status)).length;

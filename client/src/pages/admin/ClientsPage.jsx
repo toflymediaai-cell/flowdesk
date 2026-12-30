@@ -372,7 +372,7 @@ function ClientCard({ client, serviceLabels, onDragStart, onDragEnd, onDragOver,
 
         <div className="flex items-center justify-between mt-3 pt-3" style={{ borderTop: '1px solid var(--fd-border-subtle)' }}>
           <div className="flex items-center gap-1.5 min-w-0">
-            {client.accountManager ? (
+            {client.accountManager && client.accountManager.isActive !== false ? (
               <>
                 <Avatar name={client.accountManager.name} size="xs" />
                 <span className="text-[10.5px] truncate" style={{ color: 'var(--fd-ink-4)' }}>
@@ -645,7 +645,14 @@ export default function ClientsPage() {
   const loadClients = () => fetchClients(page, search, statusFilter, managerFilter);
   useEffect(() => {
     api.get('/users?role=manager,admin').then(res => {
-      setManagers(res.data.users || []);
+      const list = res.data.users || [];
+      setManagers(list);
+      // A saved manager filter may point to a since-deactivated account.
+      setManagerFilter(current => {
+        if (!current || list.some(m => m._id === current)) return current;
+        try { localStorage.removeItem(MANAGER_FILTER_KEY); } catch {}
+        return '';
+      });
     });
   }, []);
 
@@ -866,7 +873,7 @@ export default function ClientsPage() {
                             </div>
                           );
                         case 'manager':
-                          return client.accountManager ? (
+                          return client.accountManager && client.accountManager.isActive !== false ? (
                             <div className="flex items-center gap-2">
                               <Avatar name={client.accountManager.name} size="xs" />
                               <span className="text-[12.5px] text-[var(--fd-ink-2)]">

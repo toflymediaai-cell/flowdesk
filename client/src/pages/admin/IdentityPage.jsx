@@ -85,7 +85,7 @@ export default function IdentityPage() {
             </tr>
           </thead>
           <tbody>
-            {data.flowdeskUsers.map((u) => {
+            {data.flowdeskUsers.filter((u) => u.isActive !== false).map((u) => {
               const st = STATUS[u.status] || STATUS.unmatched;
               const canPick = ['unmatched', 'broken_link', 'ambiguous', 'claimed_by_other'].includes(u.status) && !u.linkId;
               return (
@@ -99,7 +99,7 @@ export default function IdentityPage() {
                       : canPick && (
                         <select className="input" style={{ maxWidth: 260 }} value={picking[u.id] || ''} onChange={(e) => setPicking((p) => ({ ...p, [u.id]: e.target.value }))}>
                           <option value="">Choose attendance profile…</option>
-                          {data.orphanAttendanceUsers.map((a) => <option key={a.id} value={a.id}>{a.name} — {a.email}</option>)}
+                          {data.orphanAttendanceUsers.filter((a) => a.isActive !== false).map((a) => <option key={a.id} value={a.id}>{a.name} — {a.email}</option>)}
                         </select>
                       )}
                   </td>

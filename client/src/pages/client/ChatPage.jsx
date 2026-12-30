@@ -125,7 +125,7 @@ export default function ClientChatPage() {
     return acc;
   }, {});
 
-  const teamParticipants = conversation?.participants?.filter(p => p.role !== 'client') || [];
+  const teamParticipants = conversation?.participants?.filter(p => p.role !== 'client' && p.isActive !== false) || [];
 
   if (loading) {
     return (

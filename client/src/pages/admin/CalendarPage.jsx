@@ -648,7 +648,7 @@ function EventEditModal({ event, defaultDate, onClose, onSave, onDelete, clients
           {form.visibility === 'specific' && (
             <div className="mt-1 space-y-1">
               <p className="text-[11px] font-medium" style={{ color: 'var(--fd-ink-3)' }}>
-                Select people ({form.visibleTo.length} selected)
+                Select people ({form.visibleTo.filter(id => teamMembers.some(m => m._id === id)).length} selected)
               </p>
               <div className="max-h-36 overflow-y-auto rounded-xl divide-y" style={{ border: '1px solid var(--fd-border)' }}>
                 {teamMembers.length === 0 && (

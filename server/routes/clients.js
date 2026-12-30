@@ -90,8 +90,8 @@ router.get('/', protect, asyncHandler(async (req, res) => {
 
   const total = await Client.countDocuments(query);
   const clients = await Client.find(query)
-    .populate('accountManager', 'name email avatar jobTitle')
-    .populate('teamMembers', 'name email avatar jobTitle')
+    .populate('accountManager', 'name email avatar jobTitle isActive')
+    .populate('teamMembers', 'name email avatar jobTitle isActive')
     .sort({ createdAt: -1 })
     .skip((page - 1) * limit)
     .limit(Number(limit));
@@ -145,8 +145,8 @@ router.post('/', protect, authorize('admin', 'manager'), asyncHandler(async (req
   }
 
   const populated = await Client.findById(client._id)
-    .populate('accountManager', 'name email avatar')
-    .populate('teamMembers', 'name email avatar');
+    .populate('accountManager', 'name email avatar isActive')
+    .populate('teamMembers', 'name email avatar isActive');
 
   res.status(201).json({ success: true, client: populated });
 }));
@@ -169,7 +169,7 @@ router.get('/stats/overview', protect, authorize('admin', 'manager'), asyncHandl
   ]);
 
   const recentClients = await Client.find()
-    .populate('accountManager', 'name avatar')
+    .populate('accountManager', 'name avatar isActive')
     .sort({ createdAt: -1 })
     .limit(5)
     .select('name company status plan startDate accountManager');
@@ -190,8 +190,8 @@ router.get('/:id', protect, asyncHandler(async (req, res) => {
   }
 
   const client = await Client.findById(req.params.id)
-    .populate('accountManager', 'name email avatar jobTitle phone')
-    .populate('teamMembers', 'name email avatar jobTitle')
+    .populate('accountManager', 'name email avatar jobTitle phone isActive')
+    .populate('teamMembers', 'name email avatar jobTitle isActive')
     .populate('linkedUserId', 'name email lastLogin');
 
   if (!client) return res.status(404).json({ success: false, message: 'Client not found' });
@@ -229,8 +229,8 @@ router.put('/:id', protect, authorize('admin', 'manager'), asyncHandler(async (r
   delete body.portalPassword;
 
   const client = await Client.findByIdAndUpdate(req.params.id, body, { new: true, runValidators: true })
-    .populate('accountManager', 'name email avatar')
-    .populate('teamMembers', 'name email avatar');
+    .populate('accountManager', 'name email avatar isActive')
+    .populate('teamMembers', 'name email avatar isActive');
 
   if (!client) return res.status(404).json({ success: false, message: 'Client not found' });
 
@@ -319,8 +319,8 @@ router.get('/:id/overview', protect, asyncHandler(async (req, res) => {
 
   const [client, taskStats, recentUpdates, recentFiles, latestReport] = await Promise.all([
     Client.findById(req.params.id)
-      .populate('accountManager', 'name email avatar jobTitle phone')
-      .populate('teamMembers', 'name email avatar jobTitle role'),
+      .populate('accountManager', 'name email avatar jobTitle phone isActive')
+      .populate('teamMembers', 'name email avatar jobTitle role isActive'),
     Task.aggregate([
       { $match: { client: require('mongoose').Types.ObjectId.createFromHexString(req.params.id) } },
       { $group: { _id: '$status', count: { $sum: 1 } } }
@@ -362,7 +362,7 @@ router.post('/:id/logo', protect, authorize('admin', 'manager'), asyncHandler(as
       req.params.id,
       { logo: logoUrl },
       { new: true }
-    ).populate('accountManager', 'name email avatar');
+    ).populate('accountManager', 'name email avatar isActive');
 
     if (!client) return res.status(404).json({ success: false, message: 'Client not found' });
     res.json({ success: true, logo: logoUrl, client });

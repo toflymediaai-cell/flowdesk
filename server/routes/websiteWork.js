@@ -52,7 +52,7 @@ router.get('/my-credentials', protect, asyncHandler(async (req, res) => {
   })
     .populate('project', 'name status adminUrl liveUrl')
     .populate('addedBy', 'name avatar role jobTitle')
-    .populate('permissions.user', 'name avatar role jobTitle')
+    .populate('permissions.user', 'name avatar role jobTitle isActive')
     .sort({ createdAt: -1 });
 
   const visible = all
@@ -487,7 +487,7 @@ router.get('/projects/:id/credentials', asyncHandler(async (req, res) => {
 
   const all = await WebsiteCredential.find({ project: project._id })
     .populate('addedBy', 'name avatar role')
-    .populate('permissions.user', 'name avatar role jobTitle')
+    .populate('permissions.user', 'name avatar role jobTitle isActive')
     .sort({ createdAt: -1 });
 
   const visible = all
@@ -533,7 +533,7 @@ router.post('/projects/:id/credentials', asyncHandler(async (req, res) => {
 
   const populated = await WebsiteCredential.findById(credential._id)
     .populate('addedBy', 'name avatar role')
-    .populate('permissions.user', 'name avatar role jobTitle');
+    .populate('permissions.user', 'name avatar role jobTitle isActive');
 
   logActivity({
     req,
@@ -567,7 +567,7 @@ router.put('/credentials/:id', asyncHandler(async (req, res) => {
 
   const populated = await WebsiteCredential.findById(credential._id)
     .populate('addedBy', 'name avatar role')
-    .populate('permissions.user', 'name avatar role jobTitle');
+    .populate('permissions.user', 'name avatar role jobTitle isActive');
 
   logActivity({
     req,
@@ -609,7 +609,7 @@ router.put('/credentials/:id/access', asyncHandler(async (req, res) => {
 
   const populated = await WebsiteCredential.findById(credential._id)
     .populate('addedBy', 'name avatar role')
-    .populate('permissions.user', 'name avatar role jobTitle');
+    .populate('permissions.user', 'name avatar role jobTitle isActive');
 
   logActivity({
     req,

@@ -13,7 +13,7 @@ router.get('/conversations', protect, asyncHandler(async (req, res) => {
   if (req.user.role === 'client') query = { client: req.user.clientId };
 
   const conversations = await Conversation.find(query)
-    .populate('participants', 'name avatar role jobTitle')
+    .populate('participants', 'name avatar role jobTitle isActive')
     .populate('client', 'name company logo')
     .populate('lastMessage')
     .sort({ lastMessageAt: -1 });
@@ -30,7 +30,7 @@ router.get('/conversations/:clientId', protect, asyncHandler(async (req, res) =>
   }
 
   let conversation = await Conversation.findOne({ client: clientId })
-    .populate('participants', 'name avatar role jobTitle lastLogin')
+    .populate('participants', 'name avatar role jobTitle lastLogin isActive')
     .populate('client', 'name company logo');
 
   if (!conversation) {
@@ -42,7 +42,7 @@ router.get('/conversations/:clientId', protect, asyncHandler(async (req, res) =>
 
     conversation = await Conversation.create({ client: clientId, participants });
     conversation = await Conversation.findById(conversation._id)
-      .populate('participants', 'name avatar role jobTitle lastLogin')
+      .populate('participants', 'name avatar role jobTitle lastLogin isActive')
       .populate('client', 'name company logo');
   }
 
@@ -74,7 +74,7 @@ router.get('/:conversationId', protect, asyncHandler(async (req, res) => {
 // @route POST /api/messages/:conversationId
 router.post('/:conversationId', protect, asyncHandler(async (req, res) => {
   const conversation = await Conversation.findById(req.params.conversationId)
-    .populate('participants', 'name avatar role clientId');
+    .populate('participants', 'name avatar role clientId isActive');
 
   if (!conversation) return res.status(404).json({ success: false, message: 'Conversation not found' });
 
@@ -143,7 +143,7 @@ router.post('/conversations/:clientId/add-participant', protect, asyncHandler(as
     { client: req.params.clientId },
     { $addToSet: { participants: req.body.userId } },
     { new: true }
-  ).populate('participants', 'name avatar role jobTitle');
+  ).populate('participants', 'name avatar role jobTitle isActive');
 
   res.json({ success: true, conversation });
 }));
@@ -163,7 +163,7 @@ router.delete('/conversations/:clientId/remove-participant', protect, authorize(
     { client: req.params.clientId },
     { $pull: { participants: userId } },
     { new: true }
-  ).populate('participants', 'name avatar role jobTitle');
+  ).populate('participants', 'name avatar role jobTitle isActive');
 
   res.json({ success: true, conversation });
 }));
