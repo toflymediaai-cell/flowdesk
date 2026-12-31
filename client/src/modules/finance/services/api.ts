@@ -41,8 +41,10 @@ export const paymentsApi = {
   delete: (id: string) => api.delete(`/payments/${id}`),
 };
 
-// Invoices — hands out stable invoice numbers (tofly_oct_2026_001, ...) for a client's monthly invoice
+// Invoices — hands out stable invoice numbers like tofly_invoice_2027_01_005
 export const invoicesApi = {
+  previewNumber: (month: number, year: number) => api.get('/invoices/next', { params: { month, year } }),
+  reserveNumber: (month: number, year: number) => api.post('/invoices/reserve', { month, year }),
   getMonthlyNumber: (clientId: string, month: number, year: number, amount?: number) =>
     api.post('/invoices/monthly', { clientId, month, year, amount }),
 };

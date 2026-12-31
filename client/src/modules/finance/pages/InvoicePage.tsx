@@ -1,6 +1,6 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { clientsApi, servicesApi, companySettingsApi } from '../services/api';
+import { clientsApi, servicesApi, companySettingsApi, invoicesApi } from '../services/api';
 import { Service, Client, CompanySettings } from '../types';
 import { generateInvoicePdf, defaultCompany } from '../lib/invoicePdf';
 import { FileText, Plus, Minus, Download, X, Pencil, Trash2, Save, Settings2, UserPlus } from 'lucide-react';
@@ -15,6 +15,10 @@ export default function InvoicePage() {
   const [customClientName, setCustomClientName] = useState('');
   const [invoiceDate, setInvoiceDate] = useState(new Date().toISOString().split('T')[0]);
   const [invoiceNumber, setInvoiceNumber] = useState('');
+  const [numberEdited, setNumberEdited] = useState(false);
+  // The number already used by a generated PDF, so re-downloading the same
+  // invoice (same client and month) doesn't use up a new one.
+  const reserved = useRef<{ key: string; number: string } | null>(null);
   const [lineItems, setLineItems] = useState<LineItem[]>([]);
   const [notes, setNotes] = useState('');
   const [pendingAmountInput, setPendingAmountInput] = useState('');
@@ -99,17 +103,25 @@ export default function InvoicePage() {
     else createSvcMut.mutate(data);
   };
 
-  useEffect(() => {
-    const now = new Date();
-    const num = `tofly${now.getFullYear()}${String(now.getMonth()+1).padStart(2,'0')}${String(now.getDate()).padStart(2,'0')}${String(now.getHours()).padStart(2,'0')}${String(now.getMinutes()).padStart(2,'0')}`;
-    setInvoiceNumber(num);
-  }, []);
-
   const activeServices = services.filter(s => s.isActive);
   const selectedClientObj = clients.find(c => c._id === selectedClient);
   const billToName = selectedClientObj ? selectedClientObj.name : customClientName.trim();
   const filteredClients = clients.filter(c => c.name.toLowerCase().includes(clientSearch.toLowerCase()));
   const exactClientMatch = clients.some(c => c.name.toLowerCase() === clientSearch.trim().toLowerCase());
+
+  // The year and month in the number follow the Invoice Date.
+  const [invoiceYear, invoiceMonth] = invoiceDate.split('-').map(Number);
+  const numberKey = `${billToName}|${invoiceYear}-${invoiceMonth}`;
+
+  useEffect(() => {
+    if (numberEdited || !invoiceYear || !invoiceMonth) return;
+    if (reserved.current?.key === numberKey) { setInvoiceNumber(reserved.current.number); return; }
+    let cancelled = false;
+    invoicesApi.previewNumber(invoiceMonth, invoiceYear)
+      .then(r => { if (!cancelled) setInvoiceNumber(r.data.invoiceNumber); })
+      .catch(() => { if (!cancelled) setInvoiceNumber(''); });
+    return () => { cancelled = true; };
+  }, [numberKey, numberEdited]);
 
   const addService = (service: Service) => {
     setLineItems(prev => {
@@ -136,10 +148,19 @@ export default function InvoicePage() {
     if (!billToName || lineItems.length === 0) return;
     setGenerating(true);
     try {
+      let number = invoiceNumber.trim();
+      if (!numberEdited || !number) {
+        if (reserved.current?.key !== numberKey) {
+          const { data } = await invoicesApi.reserveNumber(invoiceMonth, invoiceYear);
+          reserved.current = { key: numberKey, number: data.invoiceNumber };
+        }
+        number = reserved.current!.number;
+        setInvoiceNumber(number);
+      }
       await generateInvoicePdf({
         company,
         billToName,
-        invoiceNumber,
+        invoiceNumber: number,
         invoiceDate,
         notes,
         pendingAmount,
@@ -150,6 +171,8 @@ export default function InvoicePage() {
           quantity: li.quantity,
         })),
       });
+    } catch (e: any) {
+      alert(e?.response?.data?.message || 'Could not generate the invoice. Please check your connection and try again.');
     } finally {
       setGenerating(false);
     }
@@ -210,7 +233,7 @@ export default function InvoicePage() {
             <input
               className="mt-1 w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
               value={invoiceNumber}
-              onChange={e => setInvoiceNumber(e.target.value)}
+              onChange={e => { setInvoiceNumber(e.target.value); setNumberEdited(e.target.value !== ''); }}
             />
           </div>
 

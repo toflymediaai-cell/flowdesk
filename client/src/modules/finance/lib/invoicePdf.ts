@@ -158,8 +158,14 @@ export async function generateInvoicePdf(opts: InvoicePdfOptions): Promise<void>
   const col2 = W - margin;
   doc.setFontSize(8);
   doc.setTextColor(...SLATE);
-  doc.text('Invoice #', col2 - 40, infoY);
-  doc.text('Date', col2 - 40, infoY + 6);
+  // Place the labels according to how wide the invoice number really is, so a
+  // long number never runs into "Invoice #".
+  doc.setFont('helvetica', 'bold');
+  const numberW = doc.getTextWidth(invoiceNumber);
+  doc.setFont('helvetica', 'normal');
+  const labelX = Math.min(col2 - 40, col2 - numberW - doc.getTextWidth('Invoice #') - 5);
+  doc.text('Invoice #', labelX, infoY);
+  doc.text('Date', labelX, infoY + 6);
   doc.setTextColor(...INK);
   doc.setFont('helvetica', 'bold');
   doc.text(invoiceNumber, col2, infoY, { align: 'right' });

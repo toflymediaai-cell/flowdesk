@@ -348,6 +348,8 @@ router.post('/', protect, authorize(...NON_CLIENT_ROLES), asyncHandler(async (re
     }
     delete payload.client;
     payload.isClientVisible = false;
+    // A personal task always belongs to its creator — it can't be assigned out.
+    payload.assignedTo = req.user._id;
   } else {
     delete payload.isPersonal;
 
@@ -462,10 +464,26 @@ router.put('/:id', protect, authorize(...NON_CLIENT_ROLES), asyncHandler(async (
     }
   }
 
-  // isPersonal can't be flipped after creation via a plain edit — keep the
-  // logic simple and avoid a client task suddenly disappearing, or vice versa.
+  // Only the task's creator can switch "personal" on or off. Anyone else
+  // flipping it would make the task vanish from their own view.
+  const wasPersonal = !!existing.isPersonal;
+  const willBePersonal = req.body.isPersonal === undefined ? wasPersonal : !!req.body.isPersonal;
   delete req.body.isPersonal;
-  if (existing.isPersonal) delete req.body.client; // personal tasks never get a client
+
+  if (willBePersonal !== wasPersonal) {
+    if (!isManager || String(existing.createdBy) !== String(req.user._id)) {
+      return res.status(403).json({ success: false, message: 'Only the person who created this task can change its personal setting' });
+    }
+    existing.isPersonal = willBePersonal;
+
+    // Leaving personal mode can attach a client — same access rule as creation.
+    if (!willBePersonal && req.body.client && req.user.role === 'manager') {
+      const scopedClientIds = await getScopedClientIds(req.user);
+      if (scopedClientIds && !scopedClientIds.some(id => String(id) === String(req.body.client))) {
+        return res.status(403).json({ success: false, message: 'Not authorised to move this task to that client' });
+      }
+    }
+  }
 
   // The isWebsiteWork flag stays exclusively controlled by routes/websiteWork.js.
   // The websiteProject reference can be edited on a regular task by anyone
@@ -480,6 +498,19 @@ router.put('/:id', protect, authorize(...NON_CLIENT_ROLES), asyncHandler(async (
   // compare against what it *was*, not what it's about to become.
   const previousStatus = existing.status;
   const previousAssignedTo = existing.assignedTo;
+
+  // Personal tasks: no client, not client-visible, assigned only to the creator.
+  // (This also corrects any older personal task that was assigned to someone else.)
+  if (willBePersonal) {
+    Object.assign(req.body, {
+      client: null,
+      websiteProject: null,
+      isClientVisible: false,
+      assignedTo: existing.createdBy,
+      clientDeleted: false,
+      deletedClientName: undefined,
+    });
+  }
 
   // Apply the (already filtered/sanitized) updates onto the document itself,
   // then save it — this is what makes the pre('save') hook run, which is

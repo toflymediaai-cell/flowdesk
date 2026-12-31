@@ -754,6 +754,7 @@ export default function KanbanPage() {
 
   const handleEditSave = async () => {
     if (!editForm.title.trim()) { toast({ type: 'error', title: 'Title is required' }); return; }
+    if (!editForm.isPersonal && !editForm.client) { toast({ type: 'error', title: 'Pick a client (or mark it as a personal task)' }); return; }
     setEditSaving(true);
     try {
       const payload = { ...editForm };
@@ -1061,7 +1062,8 @@ export default function KanbanPage() {
           )}
           <div>
             <label className="block text-[12px] font-medium mb-1.5" style={{ color: 'var(--fd-ink-2)' }}>Assign To</label>
-            <select value={form.assignedTo} onChange={e => setForm(p => ({ ...p, assignedTo: e.target.value }))} className="fd-input">
+            <select value={form.isPersonal ? user._id : form.assignedTo} disabled={form.isPersonal} onChange={e => setForm(p => ({ ...p, assignedTo: e.target.value }))} className="fd-input">
+              {form.isPersonal ? <option value={user._id}>{user.name} (you)</option> : <>
               <option value="">Unassigned</option>
               {Object.entries(membersByRole).map(([roleLabel, roleMembers]) => (
                 <optgroup key={roleLabel} label={roleLabel}>
@@ -1071,6 +1073,7 @@ export default function KanbanPage() {
                   })}
                 </optgroup>
               ))}
+              </>}
             </select>
           </div>
           <div className="grid grid-cols-3 gap-3">
@@ -1106,12 +1109,12 @@ export default function KanbanPage() {
           <Input label="Title *" value={editForm.title || ''} onChange={e => setEditForm(p => ({ ...p, title: e.target.value }))} />
           <Textarea label="Description" value={editForm.description || ''} onChange={e => setEditForm(p => ({ ...p, description: e.target.value }))} rows={3} />
 
-          {canPersonalTask && (
+          {canPersonalTask && String(selectedTask?.createdBy?._id || selectedTask?.createdBy) === String(user?._id) && (
             <label className="flex items-center gap-2.5 cursor-pointer p-2.5 rounded-lg" style={{ background: 'var(--fd-surface-sunken)', border: '1px solid var(--fd-border)' }}>
               <input
                 type="checkbox"
                 checked={editForm.isPersonal || false}
-                onChange={e => setEditForm(p => ({ ...p, isPersonal: e.target.checked, client: e.target.checked ? '' : p.client, websiteProject: e.target.checked ? '' : p.websiteProject }))}
+                onChange={e => setEditForm(p => ({ ...p, isPersonal: e.target.checked, client: e.target.checked ? '' : p.client, websiteProject: e.target.checked ? '' : p.websiteProject, assignedTo: e.target.checked ? user._id : p.assignedTo }))}
                 className="rounded"
                 style={{ accentColor: 'var(--fd-accent)' }}
               />
@@ -1144,7 +1147,8 @@ export default function KanbanPage() {
           )}
           <div>
             <label className="block text-[12px] font-medium mb-1.5" style={{ color: 'var(--fd-ink-2)' }}>Assign To</label>
-            <select value={editForm.assignedTo || ''} onChange={e => setEditForm(p => ({ ...p, assignedTo: e.target.value }))} className="fd-input">
+            <select value={editForm.isPersonal ? user._id : editForm.assignedTo || ''} disabled={editForm.isPersonal} onChange={e => setEditForm(p => ({ ...p, assignedTo: e.target.value }))} className="fd-input">
+              {editForm.isPersonal ? <option value={user._id}>{user.name} (you)</option> : <>
               <option value="">Unassigned</option>
               {Object.entries(membersByRole).map(([roleLabel, roleMembers]) => (
                 <optgroup key={roleLabel} label={roleLabel}>
@@ -1154,6 +1158,7 @@ export default function KanbanPage() {
                   })}
                 </optgroup>
               ))}
+              </>}
             </select>
           </div>
           <div className="grid grid-cols-3 gap-3">

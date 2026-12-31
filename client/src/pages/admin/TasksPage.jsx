@@ -486,7 +486,8 @@ export default function TasksPage() {
           </div>
           <div>
             <label className="block text-[12px] font-medium mb-1.5" style={{ color: 'var(--fd-ink-2)' }}>Assign To</label>
-            <select value={form.assignedTo} onChange={e => setForm(p => ({ ...p, assignedTo: e.target.value }))} className="fd-input">
+            <select value={editing?.isPersonal ? (editing.createdBy?._id || user._id) : form.assignedTo} disabled={!!editing?.isPersonal} onChange={e => setForm(p => ({ ...p, assignedTo: e.target.value }))} className="fd-input">
+              {editing?.isPersonal ? <option value={editing.createdBy?._id || user._id}>{editing.createdBy?.name || user.name} (you)</option> : <>
               <option value="">Unassigned</option>
               {Object.entries(membersByRole).map(([roleLabel, roleMembers]) => (
                 <optgroup key={roleLabel} label={roleLabel}>
@@ -496,6 +497,7 @@ export default function TasksPage() {
                   })}
                 </optgroup>
               ))}
+              </>}
             </select>
             {form.category && CATEGORY_ROLE_HINT[form.category] && (
               <p className="text-[11px] mt-1" style={{ color: 'var(--fd-ink-4)' }}>
